@@ -7,7 +7,7 @@ export default function WebViewPage() {
 
   return (
     <View style={{ flex: 1 }}>
-      <WebView ref={webviewRef} source={{ uri: "https://test.huliac.com" }} />
+      <WebView ref={webviewRef} source={{ uri: "http://test.huliac.com" }} />
       <Button title="뒤로 가기" onPress={() => webviewRef.current.goBack()} />
     </View>
   );
