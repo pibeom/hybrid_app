@@ -3,15 +3,26 @@
     "name": "my-app",
     "slug": "my-app",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "myapp",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
+    "permissions": [
+      "CAMERA",
+      "AUDIO_RECORDING"
+    ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "NSCameraUsageDescription": "이 앱은 웹뷰 내에서 카메라를 사용합니다.",
+      "NSMicrophoneUsageDescription": "이 앱은 웹뷰 내에서 마이크를 사용합니다."
     },
     "android": {
+      "package": "com.example.webviewcamera",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -43,6 +54,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "a156b03b-32e3-4efe-b708-51c253b77eba"
+      }
     }
   }
 }

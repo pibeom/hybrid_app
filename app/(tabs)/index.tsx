@@ -1,14 +1,52 @@
-import React, { useRef } from "react";
-import { Button, View } from "react-native";
+import * as Audio from "expo-av";
+import * as Camera from "expo-camera";
+import * as ScreenOrientation from "expo-screen-orientation";
+import React, { useEffect, useRef } from "react";
+import { View } from "react-native";
 import { WebView } from "react-native-webview";
 
 export default function WebViewPage() {
   const webviewRef = useRef(null);
 
+  useEffect(() => {
+    // 회전 허용
+    ScreenOrientation.unlockAsync();
+
+    // ✅ Expo 방식으로 권한 요청
+    async function requestPermissions() {
+      try {
+        const { status: cameraStatus } =
+          await Camera.requestCameraPermissionsAsync();
+        const { status: micStatus } = await Audio.requestPermissionsAsync();
+
+        console.log("📸 Camera:", cameraStatus, "🎤 Mic:", micStatus);
+      } catch (err) {
+        console.warn("권한 요청 중 오류:", err);
+      }
+    }
+
+    requestPermissions();
+  }, []);
+
   return (
     <View style={{ flex: 1 }}>
-      <WebView ref={webviewRef} source={{ uri: "http://test.huliac.com" }} />
-      <Button title="뒤로 가기" onPress={() => webviewRef.current.goBack()} />
+      <WebView
+        ref={webviewRef}
+        source={{ uri: "https://test.huliac.com/camera_test.html" }}
+        style={{ flex: 1 }}
+        javaScriptEnabled={true}
+        domStorageEnabled={true}
+        allowsInlineMediaPlayback={true}
+        mediaPlaybackRequiresUserAction={false}
+        originWhitelist={["*"]}
+        geolocationEnabled={true}
+        allowsFullscreenVideo={true}
+        mixedContentMode="always"
+        onPermissionRequest={(event) => {
+          console.log("🔓 WebView 권한 요청:", event.resources);
+          event.grant(event.resources);
+        }}
+      />
     </View>
   );
 }
