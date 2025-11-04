@@ -1,5 +1,7 @@
 import * as Audio from "expo-av";
 import * as Camera from "expo-camera";
+import * as FileSystem from "expo-file-system";
+import * as MediaLibrary from "expo-media-library";
 import * as ScreenOrientation from "expo-screen-orientation";
 import React, { useEffect, useRef } from "react";
 import { View } from "react-native";
@@ -8,18 +10,98 @@ import { WebView } from "react-native-webview";
 export default function WebViewPage() {
   const webviewRef = useRef(null);
 
+  // 🔽 웹뷰로 응답을 보내는 함수
+  const sendResponseToWebview = (message) => {
+    if (webviewRef.current) {
+      // 웹뷰의 JS에서 window.addEventListener('message', ...)로 수신 가능
+      webviewRef.current.postMessage(JSON.stringify(message));
+    }
+  };
+
+  // 🔽 웹뷰로부터 메시지를 수신하고 처리하는 핸들러 (핵심)
+  const handleWebViewMessage = async (event) => {
+    try {
+      const data = JSON.parse(event.nativeEvent.data);
+      console.log("웹뷰 메시지 수신:", data);
+
+      // 🚨 저장소 접근 요청인지 확인
+      if (data.type === "SAVE_FILE_TO_DEVICE") {
+        const { fileName, fileContentBase64 } = data.payload;
+
+        if (!fileName || !fileContentBase64) {
+          return sendResponseToWebview({
+            type: "STORAGE_RESULT",
+            success: false,
+            error: "파일 이름 또는 Base64 내용이 누락되었습니다.",
+          });
+        }
+
+        // 1. 저장소 권한 다시 확인 (필수)
+        const { status: mediaStatus } =
+          await MediaLibrary.requestPermissionsAsync();
+        if (mediaStatus !== "granted") {
+          return sendResponseToWebview({
+            type: "STORAGE_RESULT",
+            success: false,
+            error: "디바이스 저장소 접근 권한이 거부되었습니다.",
+          });
+        }
+
+        // 2. 임시 파일 경로 설정 (앱 내부)
+        const fileUri = FileSystem.documentDirectory + fileName;
+
+        try {
+          // 3. Base64 데이터를 파일로 저장
+          await FileSystem.writeAsStringAsync(fileUri, fileContentBase64, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+
+          // 4. 저장된 파일을 공용 미디어 라이브러리(갤러리)에 노출
+          const asset = await MediaLibrary.createAssetAsync(fileUri);
+
+          // 5. 웹뷰로 성공 응답 전송
+          sendResponseToWebview({
+            type: "STORAGE_RESULT",
+            success: true,
+            message: `${fileName}이(가) 디바이스에 저장되었습니다.`,
+            uri: asset.uri,
+          });
+        } catch (e) {
+          console.error("파일 저장 오류:", e);
+          sendResponseToWebview({
+            type: "STORAGE_RESULT",
+            success: false,
+            error: `파일 저장 중 오류 발생: ${e.message}`,
+          });
+        }
+      }
+    } catch (e) {
+      console.warn("웹뷰 메시지 파싱 오류:", e);
+    }
+  };
+
   useEffect(() => {
-    // 회전 허용
     ScreenOrientation.unlockAsync();
 
-    // ✅ Expo 방식으로 권한 요청
     async function requestPermissions() {
       try {
+        // 카메라 마이크 권한 요청
         const { status: cameraStatus } =
           await Camera.requestCameraPermissionsAsync();
         const { status: micStatus } = await Audio.requestPermissionsAsync();
 
-        console.log("📸 Camera:", cameraStatus, "🎤 Mic:", micStatus);
+        // 미디어 라이브러리 권한 요청 (저장소 접근을 위해 추가)
+        const { status: mediaStatus } =
+          await MediaLibrary.requestPermissionsAsync();
+
+        console.log(
+          "📸 Camera:",
+          cameraStatus,
+          "🎤 Mic:",
+          micStatus,
+          "💾 Media:",
+          mediaStatus
+        );
       } catch (err) {
         console.warn("권한 요청 중 오류:", err);
       }
@@ -42,8 +124,10 @@ export default function WebViewPage() {
         geolocationEnabled={true}
         allowsFullscreenVideo={true}
         mixedContentMode="always"
+        onMessage={handleWebViewMessage} // postMessage 수신 핸들러 연결
         onPermissionRequest={(event) => {
           console.log("🔓 WebView 권한 요청:", event.resources);
+          // 웹뷰의 HTML5 미디어(카메라, 마이크) 요청을 승인!
           event.grant(event.resources);
         }}
       />
@@ -72,7 +156,7 @@ export default function WebViewPage() {
 //       }>
 //       <ThemedView style={styles.titleContainer}>
 //         <ThemedText type="title">Welcome!</ThemedText>
-//         <HelloWave />
+//         <HelloWave />y
 //       </ThemedView>
 //       <ThemedView style={styles.stepContainer}>
 //         <ThemedText type="subtitle">Step 1: Try it</ThemedText>
